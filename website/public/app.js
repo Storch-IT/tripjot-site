@@ -3,33 +3,16 @@
 
   var cfg = window.TRIPJOT_CONFIG || {};
 
-  /* ---------- Release day ----------
-     When config.js has appStoreUrl, the site switches from waitlist to App Store:
-     buttons with data-launch-text link to the App Store, [data-prelaunch] blocks hide,
-     [data-launch] blocks show. Empty appStoreUrl = waitlist mode (nothing changes). */
-  var appStoreUrl = /^https:\/\/apps\.apple\.com\//.test(cfg.appStoreUrl || "") ? cfg.appStoreUrl : "";
-  if (appStoreUrl) {
-    document.documentElement.classList.add("launched");
-    document.querySelectorAll("[data-launch-text]").forEach(function (a) {
-      a.href = appStoreUrl;
-      a.textContent = a.getAttribute("data-launch-text");
-      a.setAttribute("data-track", "app_store_click");
-    });
-    document.querySelectorAll("[data-prelaunch]").forEach(function (el) { el.hidden = true; });
-    document.querySelectorAll("[data-launch]").forEach(function (el) { el.hidden = false; });
-  }
-
   /* ---------- Analytics ----------
      track() sends an event to whichever free analytics tool is added to the page later
      (Umami, GoatCounter, Meta Pixel). Until then it only logs to the browser console.
-     Events: cta_click, calculator_used, signup. Visits are counted by the tool itself. */
+     Events: app_store_click, calculator_used, feedback_sent. Visits are counted by the tool itself. */
   function track(name, props) {
     try {
       if (window.umami && typeof window.umami.track === "function") window.umami.track(name, props);
       if (window.goatcounter && typeof window.goatcounter.count === "function") {
         window.goatcounter.count({ path: "event-" + name, title: name, event: true });
       }
-      if (typeof window.fbq === "function" && name === "signup") window.fbq("track", "Lead");
     } catch (e) { /* never break the page because of analytics */ }
     if (window.console) console.info("[track]", name, props || "");
   }
@@ -204,7 +187,7 @@
      Shows once the top of the page has scrolled away, hides while the form is on screen. */
   var dock = document.getElementById("dock");
   var heroEl = document.querySelector(".hero");
-  var listEl = document.getElementById("waitlist");
+  var listEl = document.getElementById("feedback");
   if (dock && heroEl && listEl && "IntersectionObserver" in window) {
     var heroVisible = true, listVisible = false;
     var dockBtn = dock.querySelector("a");
@@ -219,93 +202,80 @@
     refresh();
   }
 
-  /* ---------- Waitlist form ---------- */
-  var form = document.getElementById("waitlist-form");
-  if (!form) return;
-
-  var params = new URLSearchParams(window.location.search);
-  var UTM_KEYS = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"];
-
-  var emailEl = document.getElementById("email");
-  var consentEl = document.getElementById("consent");
-  var emailErr = document.getElementById("email-error");
-  var consentErr = document.getElementById("consent-error");
-  var formErr = document.getElementById("form-error");
-  var btn = document.getElementById("submit-btn");
-  var thanks = document.getElementById("thanks");
-
-  function validEmail(v) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v); }
-
-  function showThanks() {
-    form.hidden = true;
-    thanks.hidden = false;
-    thanks.focus();
+  /* ---------- App preview video ----------
+     Plays (muted) only while it is on screen; with "reduce motion" it waits for a tap on play. */
+  var promo = document.getElementById("promo-video");
+  if (promo) {
+    var calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (calm || !("IntersectionObserver" in window)) {
+      promo.controls = true;
+      promo.preload = "metadata";
+    } else {
+      new IntersectionObserver(function (e) {
+        if (e[0].isIntersecting) { var pr = promo.play(); if (pr && pr.catch) pr.catch(function () { promo.controls = true; }); }
+        else promo.pause();
+      }, { threshold: 0.35 }).observe(promo);
+    }
   }
 
-  emailEl.addEventListener("input", function () {
-    if (!emailErr.hidden && validEmail(emailEl.value.trim())) {
-      emailErr.hidden = true; emailEl.removeAttribute("aria-invalid");
-    }
+  /* ---------- Feedback form ----------
+     Checks the fields and sends them to Netlify Forms ("feedback").
+     On localhost it only pretends to send (test mode). */
+  var form = document.getElementById("feedback-form");
+  if (!form) return;
+  var msg = document.getElementById("message");
+  var email = document.getElementById("fb-email");
+  var btn = document.getElementById("fb-submit");
+  var thanks = document.getElementById("fb-thanks");
+  var err = {
+    kind: document.getElementById("kind-error"),
+    message: document.getElementById("message-error"),
+    email: document.getElementById("fb-email-error"),
+    form: document.getElementById("fb-form-error")
+  };
+  function validEmail(v) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v); }
+  function done() { form.hidden = true; thanks.hidden = false; thanks.focus(); }
+
+  form.querySelectorAll('input[name="kind"]').forEach(function (r) {
+    r.addEventListener("change", function () { err.kind.hidden = true; });
   });
-  consentEl.addEventListener("change", function () { if (consentEl.checked) consentErr.hidden = true; });
-  var CHOICE_GROUPS = ["work_type", "job"];
-  CHOICE_GROUPS.forEach(function (name) {
-    form.querySelectorAll('input[name="' + name + '"]').forEach(function (r) {
-      r.addEventListener("change", function () { document.getElementById(name + "-error").hidden = true; });
-    });
-  });
+  msg.addEventListener("input", function () { if (msg.value.trim()) { err.message.hidden = true; msg.removeAttribute("aria-invalid"); } });
+  email.addEventListener("input", function () { if (!email.value.trim() || validEmail(email.value.trim())) err.email.hidden = true; });
 
   form.addEventListener("submit", function (e) {
     e.preventDefault();
-    formErr.hidden = true;
+    err.form.hidden = err.kind.hidden = err.message.hidden = err.email.hidden = true;
+    msg.removeAttribute("aria-invalid");
+    var kindEl = form.querySelector('input[name="kind"]:checked');
+    var ok = true, first = null;
+    if (!kindEl) { err.kind.hidden = false; ok = false; first = first || form.querySelector('input[name="kind"]'); }
+    if (msg.value.trim().length < 2) { err.message.hidden = false; msg.setAttribute("aria-invalid", "true"); ok = false; first = first || msg; }
+    var em = email.value.trim();
+    if (em && !validEmail(em)) { err.email.hidden = false; ok = false; first = first || email; }
+    if (!ok) { first.focus(); return; }
 
-    var ok = true;
-    if (!validEmail(emailEl.value.trim())) {
-      emailErr.hidden = false; emailEl.setAttribute("aria-invalid", "true"); ok = false;
-    }
-    var firstMissing = null;
-    CHOICE_GROUPS.forEach(function (name) {
-      if (!form.querySelector('input[name="' + name + '"]:checked')) {
-        document.getElementById(name + "-error").hidden = false; ok = false;
-        if (!firstMissing) firstMissing = form.querySelector('input[name="' + name + '"]');
-      }
-    });
-    if (!consentEl.checked) { consentErr.hidden = false; ok = false; }
-    if (!ok) {
-      var first = !emailErr.hidden ? emailEl : (firstMissing || consentEl);
-      first.focus();
-      return;
-    }
-
-    // Spam bots fill the hidden field; pretend it worked and send nothing.
-    if (document.getElementById("company").value) { showThanks(); return; }
+    if (document.getElementById("company").value) { done(); return; } // spam bot
 
     var data = new FormData(form);
     data.delete("company");
-    data.set("email", emailEl.value.trim());
-    data.set("consent_text", "I agree to get emails about Tripjot.");
-    data.set("signed_up_at", new Date().toISOString());
-    data.set("page", window.location.pathname);
-    UTM_KEYS.forEach(function (k) { if (params.get(k)) data.set(k, params.get(k)); });
-
-    var role = { work_type: data.get("work_type"), job: data.get("job") };
+    data.set("message", msg.value.trim());
+    data.set("email", em);
+    data.set("sent_at", new Date().toISOString());
+    data.set("page", window.location.pathname + window.location.search);
 
     var endpoint = cfg.formEndpoint || "";
     if (endpoint === "auto") {
       var host = window.location.hostname;
       var local = window.location.protocol === "file:" || host === "" || host === "localhost" ||
         host === "127.0.0.1" || /\.(local|localhost|test)$/.test(host);
-      endpoint = local ? "" : "/"; // live site: Netlify Forms catches POSTs to "/"
+      endpoint = local ? "" : "/";
     }
-
     if (!endpoint) {
-      // Test mode: nothing leaves the browser.
-      console.warn("[waitlist] Test mode — nothing sent. Would send:", Object.fromEntries(data));
-      track("signup", role);
-      showThanks();
+      console.warn("[feedback] Test mode — nothing sent. Would send:", Object.fromEntries(data));
+      track("feedback_sent", { kind: kindEl.value });
+      done();
       return;
     }
-
     btn.disabled = true;
     btn.textContent = "Sending…";
     fetch(endpoint, {
@@ -315,13 +285,13 @@
     })
       .then(function (res) {
         if (!res.ok) throw new Error("HTTP " + res.status);
-        track("signup", role);
-        showThanks();
+        track("feedback_sent", { kind: kindEl.value });
+        done();
       })
       .catch(function () {
-        formErr.hidden = false;
+        err.form.hidden = false;
         btn.disabled = false;
-        btn.textContent = "Join the waitlist";
+        btn.textContent = "Send";
       });
   });
 })();

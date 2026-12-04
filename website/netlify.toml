@@ -1,4 +1,4 @@
-# Netlify settings for the Tripjot waitlist site.
+# Netlify settings for the Tripjot site.
 # Налаштування Netlify: сайт лежить у папці public, збирання не потрібне.
 [build]
   publish = "public"
@@ -23,3 +23,9 @@
   from = "/privacy"
   to = "/privacy.html"
   status = 200
+
+# Short address for the feedback form (e.g. from the app): tripjot.app/feedback
+[[redirects]]
+  from = "/feedback"
+  to = "/#feedback"
+  status = 301

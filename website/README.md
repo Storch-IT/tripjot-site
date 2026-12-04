@@ -1,4 +1,4 @@
-# Сайт Tripjot (список очікування)
+# Сайт Tripjot
 
 Простий сайт із файлів, без збирання. Працює, якщо відкрити `public/index.html` або завантажити папку `public` на хостинг.
 
@@ -11,10 +11,11 @@
 Змінили файли → у GitHub Desktop «Commit to main» → «Push origin». Netlify сам викладе нову версію приблизно за хвилину.
 
 ## Файли в `public/`
-- `index.html` — головна сторінка: заголовок, калькулятор, як це працює, чому Tripjot, знижка, питання, форма, низ сторінки.
-- `privacy.html` — політика конфіденційності (UK GDPR) з двох частин: застосунок Tripjot (поїздки лише на iPhone, Apple для адрес/маршрутів, відгук поштою) і сайт зі списком очікування. Коротка адреса для App Store: `https://tripjot.app/privacy` (правило в `netlify.toml`).
+- `index.html` — головна сторінка (реклама застосунку): заголовок, калькулятор, як це працює + відео, чому Tripjot, питання, форма відгуків, низ сторінки. Кнопки «Get the app» ведуть в App Store.
+- `tripjot-preview.mp4`, `tripjot-preview-poster.jpg` — відео «Meet Tripjot» з Facebook (24,5 с, без звуку, обрізане до кінцевої картки «Coming soon»). Грає по колу, як гіфка, лише коли його видно на екрані.
+- `privacy.html` — політика конфіденційності (UK GDPR) з двох частин: застосунок Tripjot (поїздки лише на iPhone, Apple для адрес/маршрутів, відгук поштою) і сайт (форма відгуків і закритий список очікування). Коротка адреса для App Store: `https://tripjot.app/privacy` (правило в `netlify.toml`).
 - `config.js` — **єдине, що потрібно змінювати**: адреса форми (`formEndpoint`), пошта для зв'язку (`contactEmail`), ім'я власника (`ownerName`).
-- `app.js` — калькулятор, надсилання форми, лічильники подій.
+- `app.js` — калькулятор, відео, надсилання форми відгуків, лічильники подій.
 - `styles.css` — зовнішній вигляд: «рідке скло», дві колірні схеми (Copper — мідна, за замовчуванням; Sage — шавлієва), світла й темна тема.
 - `theme.js` — тема (Auto — як у телефоні чи комп'ютері й змінюється сама, Light, Dark) і колір (Copper / Sage). Перемикачі внизу сторінки зараз приховані (атрибут `hidden` у `.theme-row`): сайт завжди Auto + Copper. Щоб повернути — прибрати `hidden` і в `theme.js` знову читати збережений вибір.
 - `favicon.svg`, `favicon-copper.svg` — значок вкладки для шавлієвої та мідної схеми.
@@ -27,20 +28,20 @@
 Перевірка: 130 миль, 30p, 20% → £300 (точно £299).
 Вкладка Self-employed: відрахування = ті самі 55p/25p × милі за рік; менше податку = відрахування × 20% або 40%. Перевірка: 130 миль, 20% → £3,289 відрахування, £658 менше податку.
 
-## Форма
-Заявки збирає **Netlify Forms** (`formEndpoint: "auto"`). На справжньому сайті форма надсилає заявку в Netlify (розділ Forms → waitlist). На цьому комп'ютері (localhost) — тестовий режим: показує «You're on the list», але нічого не надсилає.
-Надсилає: email, first_name, work_type (employed / self_employed / both) і job (care / other) — обидва вибори обов'язкові, consent, consent_text, signed_up_at, page і рекламні мітки utm_* (якщо вони є в посиланні).
-Є прихована пастка для спам-ботів (поле `company`).
+## Форма відгуків
+Внизу головної (`#feedback`, коротка адреса `tripjot.app/feedback`). Повідомлення збирає **Netlify Forms** (`formEndpoint: "auto"`): Netlify → Forms → feedback, лист приходить на пошту. Безкоштовно — 100 повідомлень на місяць. На цьому комп'ютері (localhost) — тестовий режим: показує «Thank you!», але нічого не надсилає.
+Надсилає: kind (idea / problem / question / other), message, email (необов'язково), sent_at, page. Є прихована пастка для спам-ботів (поле `company`).
+Стара форма waitlist з сайту прибрана; заявки, що вже прийшли, лишаються в Netlify → Forms → waitlist.
 
 ## Лічильники
 Підключено **Umami** (cloud.umami.is, регіон EU, сайт `Tripjot`). Скрипт стоїть у `<head>` обох сторінок і рахує відвідування лише на `tripjot.app` (на localhost — ні).
-`app.js` надсилає події `cta_click`, `calculator_used`, `signup` (з `role`). Їх видно в Umami → Tripjot → Events.
+`app.js` надсилає події `app_store_click`, `calculator_used`, `feedback_sent` (з `kind`). Їх видно в Umami → Tripjot → Events.
 Umami не використовує cookies, тому банер згоди не потрібен. Якщо додати Meta Pixel або інший інструмент із cookies — треба оновити розділ Cookies у `privacy.html` і додати банер згоди.
 
 ## Посилання для реклами
 `https://tripjot.app/?utm_source=facebook&utm_medium=paid&utm_campaign=carers_test`
 
-## День запуску (App Store)
-У `public/config.js` вставити посилання в `appStoreUrl` (має починатися з `https://apps.apple.com/`). Тоді кнопки «Join the waitlist» (шапка, перший екран, плаваюча кнопка) ведуть в App Store, а форма, пропозиція £14.99 і «When does it launch?» ховаються (атрибути `data-prelaunch` / `data-launch` в `index.html`). Порожньо — режим списку очікування. Ще в цей день варто оновити `og:description` (там «Join the waitlist»).
+## App Store і Facebook
+Посилання на App Store прописані прямо в `index.html` і `privacy.html` (шапка, перший екран, плаваюча кнопка, питання «Where can I get it?»). Посилання на сторінку Facebook — у підвалі обох сторінок.
 
 У підвалі є посилання Terms of Use на стандартну угоду Apple (EULA) і видима пошта для зв'язку — Apple перевіряє це під час рев'ю.
