@@ -756,8 +756,8 @@ main { overflow-x: clip; }
 #feedback textarea[aria-invalid="true"] { border-color: var(--error); }
 #feedback .hint { font-size: .9rem; color: var(--muted); margin: 6px 0 0; }
 
-/* App preview video (How it works) */
-.promo-video { margin: 36px auto 0; max-width: 290px; text-align: center; }
-.promo-video video { display: block; width: 100%; height: auto; aspect-ratio: 9 / 16; border-radius: 28px; background: #0f2a1d;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, .08), 0 18px 40px rgba(60, 35, 10, .22); }
-.promo-video figcaption { margin-top: 10px; font-size: .9rem; color: var(--muted); }
+/* App preview video (hero, in place of the phone mock-up) */
+.hero-video { position: relative; width: 100%; max-width: 300px; }
+.hero-video video { display: block; width: 100%; height: auto; aspect-ratio: 9 / 16; border-radius: 28px; background: #0f2a1d;
+  border: 1px solid rgba(255, 255, 255, .12); box-shadow: 0 2px 6px rgba(0, 0, 0, .12), 0 24px 60px rgba(40, 20, 5, .35); }
+@media (prefers-reduced-motion: no-preference) { .hero-video { animation: float 7s ease-in-out infinite; } }

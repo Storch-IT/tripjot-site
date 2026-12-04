@@ -202,19 +202,19 @@
     refresh();
   }
 
-  /* ---------- App preview video ----------
-     Plays (muted) only while it is on screen; with "reduce motion" it waits for a tap on play. */
+  /* ---------- App preview video (top of the page) ----------
+     Muted loop, like a GIF. Plays only while on screen; with "reduce motion" it shows the still picture. */
   var promo = document.getElementById("promo-video");
   if (promo) {
     var calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (calm || !("IntersectionObserver" in window)) {
-      promo.controls = true;
-      promo.preload = "metadata";
+      promo.removeAttribute("loop");
+      promo.preload = "none";
     } else {
       new IntersectionObserver(function (e) {
-        if (e[0].isIntersecting) { var pr = promo.play(); if (pr && pr.catch) pr.catch(function () { promo.controls = true; }); }
+        if (e[0].isIntersecting) { var pr = promo.play(); if (pr && pr.catch) pr.catch(function () {}); }
         else promo.pause();
-      }, { threshold: 0.35 }).observe(promo);
+      }, { threshold: 0.2 }).observe(promo);
     }
   }
 
